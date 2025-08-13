@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tree Naturalization Monte Carlo Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .card {
+            background-color: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            padding: 1.5rem;
+        }
+        .input-group {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            align-items: center;
+        }
+        .input-label {
+            font-weight: 500;
+            color: #4b5563;
+            font-size: 0.875rem; /* 14px */
+            text-align: center;
+        }
+        .input-field {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.375rem;
+            transition: all 0.2s;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.4);
+        }
+        .input-field:disabled {
+            background-color: #e5e7eb;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background-color: #2563eb;
+            color: white;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-primary:hover {
+            background-color: #1d4ed8;
+        }
+        .results-card {
+            text-align: center;
+        }
+        .results-value {
+            font-size: 2.25rem;
+            font-weight: 700;
+            color: #1e40af;
+        }
+        .results-label {
+            font-size: 1rem;
+            color: #6b7280;
+            margin-top: 0.25rem;
+        }
+        #chart-container {
+            width: 100%;
+            min-height: 400px;
+            position: relative;
+        }
+        .summary-text {
+            background-color: #eef2ff;
+            color: #312e81;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-top: 1.5rem;
+            text-align: center;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">🌳 Tree Naturalization Monte Carlo Simulator</h1>
+            <p class="mt-2 text-lg text-gray-600">Model potential new tree growth based on uncertain inputs.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Inputs Column -->
+            <div class="lg:col-span-1 space-y-6">
+                <div class="card">
+                    <h2 class="text-xl font-semibold text-gray-700 border-b pb-2 mb-4">1. Simulation Setup</h2>
+                    <label for="total-acres" class="block text-sm font-medium text-gray-700 mb-1">Total Vacant Land (acres)</label>
+                    <input type="number" id="total-acres" class="input-field mb-4" value="2500">
+                    
+                    <label for="dist-type" class="block text-sm font-medium text-gray-700 mb-1">Distribution Type</label>
+                    <select id="dist-type" class="input-field mb-4">
+                        <option value="triangular">Triangular (Most Likely)</option>
+                        <option value="uniform" selected>Uniform (Flat Range)</option>
+                    </select>
+
+                    <label for="n-simulations" class="block text-sm font-medium text-gray-700 mb-1">Number of Simulations</label>
+                    <input type="number" id="n-simulations" class="input-field" value="10000">
+                </div>
+
+                <div class="card">
+                    <h2 class="text-xl font-semibold text-gray-700 border-b pb-2 mb-4">2. Percent Naturalized (%)</h2>
+                    <div class="input-group">
+                        <span class="input-label">Min</span>
+                        <span class="input-label">Most Likely</span>
+                        <span class="input-label">Max</span>
+                        <input type="number" id="percent-min" class="input-field" value="10">
+                        <input type="number" id="percent-mode" class="input-field" value="15">
+                        <input type="number" id="percent-max" class="input-field" value="25">
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2 class="text-xl font-semibold text-gray-700 border-b pb-2 mb-4">3. Average Tree Spacing (feet)</h2>
+                     <p class="text-sm text-gray-500 mb-4">How far apart trees are on average. Closer spacing means more trees.</p>
+                    <div class="input-group">
+                        <span class="input-label">Widest<br>(Fewer Trees)</span>
+                        <span class="input-label">Most Likely</span>
+                        <span class="input-label">Closest<br>(More Trees)</span>
+                        <input type="number" id="spacing-max" class="input-field" value="42">
+                        <input type="number" id="spacing-mode" class="input-field" value="24">
+                        <input type="number" id="spacing-min" class="input-field" value="17">
+                    </div>
+                </div>
+                
+                <button id="run-simulation" class="btn-primary w-full">Run Simulation</button>
+            </div>
+
+            <!-- Results & Chart Column -->
+            <div class="lg:col-span-2 space-y-8">
+                <div class="card">
+                    <h2 class="text-xl font-semibold text-gray-700 mb-4">Simulation Results</h2>
+                    <div id="results-container" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="results-card bg-blue-50 p-4 rounded-lg">
+                            <div id="ci-low" class="results-value">--</div>
+                            <div class="results-label">Plausible Low (5th Percentile)</div>
+                        </div>
+                        <div class="results-card bg-blue-100 p-4 rounded-lg">
+                            <div id="median" class="results-value">--</div>
+                            <div class="results-label">Median Estimate</div>
+                        </div>
+                        <div class="results-card bg-blue-50 p-4 rounded-lg">
+                            <div id="ci-high" class="results-value">--</div>
+                            <div class="results-label">Plausible High (95th Percentile)</div>
+                        </div>
+                    </div>
+                     <div id="error-message" class="text-red-500 mt-4 text-center font-medium hidden"></div>
+                     <p id="summary-text" class="summary-text hidden"></p>
+                </div>
+                <div class="card">
+                    <h2 class="text-xl font-semibold text-gray-700 mb-4">Distribution of Outcomes</h2>
+                    <div id="chart-container">
+                        <svg id="histogram"></svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DOM Elements ---
+        const runButton = document.getElementById('run-simulation');
+        const errorMessage = document.getElementById('error-message');
+        const distTypeSelect = document.getElementById('dist-type');
+        const percentModeInput = document.getElementById('percent-mode');
+        const spacingModeInput = document.getElementById('spacing-mode');
+        const summaryText = document.getElementById('summary-text');
+
+        // --- D3 Setup for Histogram ---
+        const margin = { top: 20, right: 30, bottom: 50, left: 60 };
+        let width, height;
+        const svg = d3.select("#histogram");
+
+        function setupChartDimensions() {
+            const container = document.getElementById('chart-container');
+            width = container.clientWidth - margin.left - margin.right;
+            height = 400 - margin.top - margin.bottom;
+            svg.attr("width", width + margin.left + margin.right)
+               .attr("height", height + margin.top + margin.bottom);
+        }
+        
+        // --- Helper Functions ---
+        function uniformRandom(min, max) {
+            return min + Math.random() * (max - min);
+        }
+
+        function triangularRandom(min, mode, max) {
+            const u = Math.random();
+            // Handle inverted ranges (like spacing where min > max)
+            if (min > max) [min, max] = [max, min];
+            const f = (mode - min) / (max - min);
+            if (u < f) {
+                return min + Math.sqrt(u * (max - min) * (mode - min));
+            } else {
+                return max - Math.sqrt((1 - u) * (max - min) * (max - mode));
+            }
+        }
+
+        function formatNumber(num) {
+            return Math.round(num).toLocaleString();
+        }
+
+        function updateInputState() {
+            const isTriangular = distTypeSelect.value === 'triangular';
+            percentModeInput.disabled = !isTriangular;
+            spacingModeInput.disabled = !isTriangular;
+        }
+
+        // --- Main Simulation Logic ---
+        function runSimulation() {
+            // 1. Get and validate inputs
+            const totalAcres = parseFloat(document.getElementById('total-acres').value);
+            const nSimulations = parseInt(document.getElementById('n-simulations').value);
+            const distType = distTypeSelect.value;
+            
+            const percentMin = parseFloat(document.getElementById('percent-min').value);
+            const percentMode = parseFloat(document.getElementById('percent-mode').value);
+            const percentMax = parseFloat(document.getElementById('percent-max').value);
+            
+            // Note: For spacing, min input corresponds to max density, and max input to min density.
+            const spacingMin = parseFloat(document.getElementById('spacing-min').value); // Closest
+            const spacingMode = parseFloat(document.getElementById('spacing-mode').value);
+            const spacingMax = parseFloat(document.getElementById('spacing-max').value); // Widest
+            
+            errorMessage.classList.add('hidden');
+            let hasError = false;
+            if (isNaN(totalAcres) || totalAcres <= 0 || isNaN(nSimulations) || nSimulations <= 0) {
+                errorMessage.textContent = 'Please enter positive numbers for Land Area and Simulations.';
+                hasError = true;
+            } else if (isNaN(percentMin) || isNaN(percentMax) || isNaN(spacingMin) || isNaN(spacingMax)) {
+                errorMessage.textContent = 'Min/Max fields must be valid numbers.';
+                hasError = true;
+            } else if (percentMin > percentMax || spacingMin > spacingMax) {
+                errorMessage.textContent = 'Min/Widest value cannot be greater than Max/Closest value.';
+                hasError = true;
+            } else if (distType === 'triangular' && (isNaN(percentMode) || isNaN(spacingMode))) {
+                errorMessage.textContent = 'Most Likely fields are required for Triangular distribution.';
+                hasError = true;
+            } else if (distType === 'triangular' && (percentMin > percentMode || percentMode > percentMax || spacingMin > spacingMode || spacingMode > spacingMax)) {
+                errorMessage.textContent = 'Most Likely value must be between Min/Widest and Max/Closest.';
+                hasError = true;
+            }
+
+            if(hasError) {
+                errorMessage.classList.remove('hidden');
+                return;
+            }
+
+            // 2. Run the simulation
+            const acresToSqFt = 43560;
+            const results = [];
+
+            for (let i = 0; i < nSimulations; i++) {
+                let percentNaturalized, spacingFt;
+                if (distType === 'triangular') {
+                    percentNaturalized = triangularRandom(percentMin / 100, percentMode / 100, percentMax / 100);
+                    spacingFt = triangularRandom(spacingMin, spacingMode, spacingMax);
+                } else { // Uniform
+                    percentNaturalized = uniformRandom(percentMin / 100, percentMax / 100);
+                    spacingFt = uniformRandom(spacingMin, spacingMax);
+                }
+                
+                // Convert spacing to trees per acre for the calculation
+                const treesPerAcre = acresToSqFt / (spacingFt * spacingFt);
+                const totalTrees = totalAcres * percentNaturalized * treesPerAcre;
+                results.push(totalTrees);
+            }
+            
+            // 3. Analyze and display results
+            results.sort((a, b) => a - b);
+            
+            const medianVal = d3.median(results);
+            const ciLowVal = d3.quantile(results, 0.05);
+            const ciHighVal = d3.quantile(results, 0.95);
+
+            document.getElementById('median').textContent = formatNumber(medianVal);
+            document.getElementById('ci-low').textContent = formatNumber(ciLowVal);
+            document.getElementById('ci-high').textContent = formatNumber(ciHighVal);
+
+            summaryText.innerHTML = `Based on these inputs, naturalizing between <strong>${percentMin}%</strong> and <strong>${percentMax}%</strong> of <strong>${formatNumber(totalAcres)}</strong> acres is likely to yield between <strong>${formatNumber(ciLowVal)}</strong> and <strong>${formatNumber(ciHighVal)}</strong> new trees, with a median estimate of <strong>${formatNumber(medianVal)}</strong> trees.`;
+            summaryText.classList.remove('hidden');
+
+            // 4. Draw the histogram
+            drawHistogram(results, medianVal, ciLowVal, ciHighVal);
+        }
+
+        // --- D3 Histogram Drawing Function ---
+        function drawHistogram(data, median, low, high) {
+            svg.selectAll("*").remove(); // Clear previous chart
+            const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+            const x = d3.scaleLinear()
+                .domain([d3.min(data), d3.max(data)])
+                .range([0, width]);
+            
+            g.append("g")
+                .attr("transform", `translate(0,${height})`)
+                .call(d3.axisBottom(x).tickFormat(d => d3.format("~s")(d)))
+                .append("text")
+                .attr("y", 40)
+                .attr("x", width / 2)
+                .attr("text-anchor", "middle")
+                .attr("fill", "#374151")
+                .style("font-size", "14px")
+                .text("Total New Trees");
+
+            const histogram = d3.histogram()
+                .value(d => d)
+                .domain(x.domain())
+                .thresholds(x.ticks(40)); 
+            const bins = histogram(data);
+
+            const y = d3.scaleLinear().range([height, 0]);
+            y.domain([0, d3.max(bins, d => d.length)]);
+            
+            g.append("g")
+                .call(d3.axisLeft(y).tickFormat(d => d3.format("~s")(d)))
+                .append("text")
+                .attr("transform", "rotate(-90)")
+                .attr("y", -45)
+                .attr("x", -height / 2)
+                .attr("text-anchor", "middle")
+                .attr("fill", "#374151")
+                .style("font-size", "14px")
+                .text("Frequency");
+
+            g.selectAll("rect")
+                .data(bins)
+                .enter()
+                .append("rect")
+                .attr("x", 1)
+                .attr("transform", d => `translate(${x(d.x0)}, ${y(d.length)})`)
+                .attr("width", d => Math.max(0, x(d.x1) - x(d.x0) - 1))
+                .attr("height", d => height - y(d.length))
+                .style("fill", "#60a5fa");
+
+            // Add lines for median and CIs
+            const addLine = (value, color, strokeDash) => {
+                g.append("line")
+                 .attr("x1", x(value))
+                 .attr("x2", x(value))
+                 .attr("y1", 0)
+                 .attr("y2", height)
+                 .attr("stroke", color)
+                 .attr("stroke-width", 2)
+                 .attr("stroke-dasharray", strokeDash);
+            };
+
+            addLine(low, "#ef4444", "5,5"); // Dashed red for low CI
+            addLine(high, "#ef4444", "5,5"); // Dashed red for high CI
+            addLine(median, "#166534", "none"); // Solid green for median
+        }
+        
+        // --- Event Listeners ---
+        runButton.addEventListener('click', runSimulation);
+        distTypeSelect.addEventListener('change', updateInputState);
+        window.addEventListener('resize', () => {
+            setupChartDimensions();
+            // Could re-run and redraw here if desired
+        });
+
+        // --- Initial Run ---
+        window.onload = () => {
+            setupChartDimensions();
+            updateInputState();
+            runSimulation();
+        };
+
+    </script>
+</body>
+</html>
